@@ -22,7 +22,7 @@ SETUP
 
 Install dependencies:
 
-    pip install psycopg2-binary python-dotenv fastapi uvicorn
+    pip install -r requirements.txt
 
 Create a .env file in the project root:
 
@@ -32,76 +32,14 @@ Create a .env file in the project root:
     DB_HOST=localhost
     DB_PORT=5432
 
-Create tables:
-
-  CREATE TABLE event_driven.alerts (
-	id serial4 NOT NULL,
-	notification_queue_id int4 NOT NULL,
-	recipient_id int4 NOT NULL,
-	"level" text NOT NULL,
-	message text NOT NULL,
-	created_at timestamptz DEFAULT now() NOT NULL,
-	CONSTRAINT alerts_notification_queue_id_recipient_id_key UNIQUE (notification_queue_id, recipient_id),
-	CONSTRAINT alerts_pkey PRIMARY KEY (id)
-);
-
-ALTER TABLE event_driven.alerts ADD CONSTRAINT alerts_notification_queue_id_fkey FOREIGN KEY (notification_queue_id) REFERENCES event_driven.notification_queue(id);
-ALTER TABLE event_driven.alerts ADD CONSTRAINT alerts_recipient_id_fkey FOREIGN KEY (recipient_id) REFERENCES event_driven.recipients(id);
-
-CREATE TABLE event_driven.logs (
-	id bigserial NOT NULL,
-	external_id text NOT NULL,
-	event_timestamp timestamptz NOT NULL,
-	"level" text NOT NULL,
-	message text NOT NULL,
-	created_at timestamptz DEFAULT now() NOT NULL,
-	CONSTRAINT logs_external_id_key UNIQUE (external_id),
-	CONSTRAINT logs_level_check CHECK ((level = ANY (ARRAY['DEBUG'::text, 'INFO'::text, 'WARNING'::text, 'ERROR'::text, 'CRITICAL'::text]))),
-	CONSTRAINT logs_pkey PRIMARY KEY (id)
-);
-CREATE INDEX idx_logs_level_id ON event_driven.logs USING btree (level, id);
-
-CREATE TABLE event_driven.notification_queue (
-	id bigserial NOT NULL,
-	log_id int8 NOT NULL,
-	"level" text NOT NULL,
-	message text NOT NULL,
-	status text DEFAULT 'PENDING'::text NOT NULL,
-	created_at timestamptz DEFAULT now() NULL,
-	alerted_at timestamptz NULL,
-	CONSTRAINT notification_queue_pkey PRIMARY KEY (id),
-	CONSTRAINT unique_log_alert UNIQUE (log_id)
-);
-CREATE INDEX idx_notification_pending ON event_driven.notification_queue USING btree (status, id);
-
-ALTER TABLE event_driven.notification_queue ADD CONSTRAINT notification_queue_log_id_fkey FOREIGN KEY (log_id) REFERENCES event_driven.logs(id);
-
-CREATE TABLE event_driven.pipeline_state (
-	pipeline_name text NOT NULL,
-	last_processed_id int8 NOT NULL,
-	updated_at timestamptz DEFAULT now() NULL,
-	CONSTRAINT pipeline_state_pkey PRIMARY KEY (pipeline_name)
-);
-
-CREATE TABLE event_driven.recipients (
-	id serial4 NOT NULL,
-	"name" text NOT NULL,
-	phone text NOT NULL,
-	active bool DEFAULT true NOT NULL,
-	created_at timestamptz DEFAULT now() NOT NULL,
-	CONSTRAINT recipients_phone_key UNIQUE (phone),
-	CONSTRAINT recipients_pkey PRIMARY KEY (id)
-);
-
+Create the schema using schema.sql
 
 RUNNING THE LIVE PIPELINE
 --------------------------
 
 Open four terminals and run one script in each:
 
-    python log_generator.py
-    python log_processor.py
-    python log_alerter.py
+    python test_workflow.py [ add a "--duration" at the end for it to automatically end execution after the set time ]
     python dashboard.py
 
 Then open http://localhost:8000 to view the dashboard.
